@@ -1,0 +1,10 @@
+{
+  "label": "SYNTHETIC FIXTURE \u2014 not derived from real match data",
+  "synthetic": true,
+  "n_rounds": 12,
+  "n_matches": 2,
+  "filters": [
+    "synthetic fixture only",
+    "no external dataset used"
+  ]
+}
