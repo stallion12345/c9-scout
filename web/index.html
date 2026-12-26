@@ -1,30 +1,91 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>C9 Scout</title>
-    <link rel="stylesheet" href="styles.css">
-    <script src="app.js" defer></script>
-  </head>
-  <body>
-    <main>
-      <header>
-        <p class="eyebrow">CLOUD9 × JETBRAINS · SKY'S THE LIMIT 2026</p>
-        <h1>Scout with evidence.</h1>
-        <p class="intro">A visual scouting workspace for VALORANT coaches.</p>
-      </header>
-
-      <section class="panel" aria-labelledby="insights-title">
-        <h2 id="insights-title">Aggregate insights</h2>
-        <p id="status" role="status">No aggregate data has been published yet.</p>
-        <dl id="evidence" hidden>
-          <div><dt>Rounds</dt><dd id="round-count"></dd></div>
-          <div><dt>Matches</dt><dd id="match-count"></dd></div>
-          <div><dt>Filters</dt><dd id="filters"></dd></div>
-        </dl>
-      </section>
-      <p class="footnote">Insights will appear here when reviewed aggregate data is available.</p>
-    </main>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tempo and Exposure Scout</title>
+<meta name="claude:search" content="VALORANT scouting report viewer that shows how a team's tempo (when it plants) and first contact (which players die first) differ from the league, with sample sizes and a list of what was checked and found typical. Loads a local JSON report or a synthetic example. Esports coaching analytics dashboard.">
+<style>
+:root{--bg:#f6f6f3;--card:#fff;--text:#1d1d1b;--mute:#6b6b66;--line:#dcdcd5;--acc:#4338ca;--lg:#b8b8b0;--ok:#4b5563;--hi:#9a3412;--lo:#0e7490;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--card:#222220;--text:#ececE8;--mute:#a3a39c;--line:#3a3a36;--acc:#8b87ff;--lg:#5b5b55;--ok:#b5bcc6;--hi:#fb923c;--lo:#22d3ee}}
+:root[data-theme="dark"]{--bg:#171716;--card:#222220;--text:#ececE8;--mute:#a3a39c;--line:#3a3a36;--acc:#8b87ff;--lg:#5b5b55;--ok:#b5bcc6;--hi:#fb923c;--lo:#22d3ee}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 8px}h3{font-size:14px;margin:0 0 8px}
+.mute{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.brow{display:flex;align-items:center;gap:8px;margin:4px 0}.bl{width:52px;font-size:13px;color:var(--mute)}.bv{width:40px;text-align:right;font-weight:600}
+.track{flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}.track i{display:block;height:10px}
+.track i.t{background:var(--acc)}.track i.l{background:var(--lg)}
+.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.chip{border:1px solid currentColor;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600}
+.chip.hi{color:var(--hi)}.chip.lo{color:var(--lo)}.chip.ok{color:var(--ok)}.chip.na{color:var(--mute);font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.wrap{overflow-x:auto}svg{width:100%;height:auto}svg rect.l{fill:var(--lg)}svg rect.t{fill:var(--acc)}svg text.ax{font-size:9px;fill:var(--mute)}
+.key{display:flex;gap:12px;font-size:12px;color:var(--mute);margin-top:4px}
+button,input{font:inherit}button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;padding:5px 12px;cursor:pointer}
+footer{margin-top:24px;font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Tempo &amp; Exposure Scout</h1>
+<p class="mute">What does a team do differently from the league, and what is just typical? Built on official GRID VALORANT data. A difference is shown only when the sample supports it.</p>
+<div class="card"><h3>Load a team report</h3>
+<input type="file" id="f" accept=".json"> <button id="demo">Load synthetic example</button>
+<p class="mute">Reports are created on your own computer from the GRID data and are read in this page only. Nothing is uploaded.</p></div>
+<div id="out"></div>
+<footer>Unofficial fan project. It isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</footer>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)};
+function h(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function pc(v){return v==null?"\u2013":Math.round(v*100)+"%"}
+var VT={"ABOVE league":["Higher than league","hi"],"BELOW league":["Lower than league","lo"],"in line":["Typical","ok"],"too little data":["Not enough data","na"]};
+function chip(v){var m=VT[v]||VT["too little data"];return h("span","chip "+m[1],m[0])}
+function bars(s){var w=h("div");[["Team",s.team,"t"],["League",s.league,"l"]].forEach(function(r){var row=h("div","brow");row.appendChild(h("span","bl",r[0]));var tr=h("div","track"),b=h("i",r[2]);b.style.width=Math.max(0,Math.min(100,(r[1]||0)*100))+"%";tr.appendChild(b);row.appendChild(tr);row.appendChild(h("span","bv",pc(r[1])));w.appendChild(row)});return w}
+function metric(title,s,sub){var c=h("div","card");c.appendChild(h("h3",null,title));if(sub)c.appendChild(h("p","mute",sub));c.appendChild(bars(s));var f=h("div","foot");f.appendChild(chip(s.verdict));f.appendChild(h("span","mute","based on "+s.n+" cases"+(s.ci?" \u00b7 plausible range "+pc(s.ci[0])+" to "+pc(s.ci[1]):"")));c.appendChild(f);return c}
+function hist(H){var NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");svg.setAttribute("viewBox","0 0 390 122");svg.setAttribute("role","img");svg.setAttribute("aria-label","When the team plants, compared with the league");var mx=Math.max.apply(null,H.team_share.concat(H.league_share))||1;
+H.bucket_start_seconds.forEach(function(b,i){[["league_share",0,"l"],["team_share",1,"t"]].forEach(function(k){var hh=H[k[0]][i]/mx*90,rc=document.createElementNS(NS,"rect");rc.setAttribute("x",8+i*29+k[1]*12);rc.setAttribute("y",102-hh);rc.setAttribute("width",11);rc.setAttribute("height",hh);rc.setAttribute("class",k[2]);svg.appendChild(rc)});if(i%3==0){var t=document.createElementNS(NS,"text");t.setAttribute("x",8+i*29);t.setAttribute("y",118);t.setAttribute("class","ax");t.textContent=b+"s";svg.appendChild(t)}});return svg}
+function topRole(r){var b="",m=-1;for(var k in r){if(r[k]>m){m=r[k];b=k}}return b}
+function big(s){return (s.verdict=="ABOVE league"||s.verdict=="BELOW league")&&Math.abs(s.team-s.league)>=0.04}
+function headline(r){var L=[],T=r.tempo,pr=T.plant_rate,ep=T.early_plant_share;
+if(big(pr))L.push("Plants in "+pc(pr.team)+" of attack rounds (league "+pc(pr.league)+").");
+if(big(ep))L.push(pc(ep.team)+" of its plants come before 40 seconds (league "+pc(ep.league)+").");
+r.exposure.players.forEach(function(p){var role=topRole(p.roles);
+if(big(p.dies_first)&&p.dies_first.team>p.dies_first.league)L.push(p.name+" takes first contact more than other "+role+"s: dies first in "+pc(p.dies_first.team)+" of rounds (league "+pc(p.dies_first.league)+").");
+if(big(p.dies_first)&&p.dies_first.team<p.dies_first.league)L.push(p.name+" rarely takes first contact: dies first in "+pc(p.dies_first.team)+" of rounds (league "+pc(p.dies_first.league)+").");
+if(big(p.deaths_traded)&&p.deaths_traded.team>p.deaths_traded.league)L.push(p.name+"\u2019s deaths are avenged more often than usual ("+pc(p.deaths_traded.team)+" vs "+pc(p.deaths_traded.league)+").");
+if(big(p.deaths_traded)&&p.deaths_traded.team<p.deaths_traded.league)L.push(p.name+"\u2019s deaths are avenged less often than usual ("+pc(p.deaths_traded.team)+" vs "+pc(p.deaths_traded.league)+").")});
+if(!L.length)L.push("This team looks league-typical on everything the data can measure reliably.");return L}
+var NAMES={"round win rate by buy matchup":"Round win rate for each buy matchup (full buy vs full buy, etc.)","round win rate by first kill":"Round win rate after getting or giving the first kill","what they buy after a loss":"What they buy after losing a round","plant behaviour":"How often and how early they plant","player: share of deaths traded":"Players: share of deaths avenged by a teammate","player: share of rounds dying first":"Players: how often they die first","player: team wins when this player dies first":"Players: team win rate when that player dies first","weapon-class duel win rate":"Duel win rate by weapon class (rifle vs pistol, etc.)","round win rate after losing the previous round":"Round win rate right after losing a round (equal full buys)"};
+function render(r){var o=$("out");o.textContent="";
+if(r.schema!==1){o.appendChild(h("div","card","This file is not a report from the pipeline."));return}
+o.appendChild(h("h2",null,r.team+" \u00b7 patches: "+(r.patches=="all"?"all":r.patches.join(", "))));
+var hc=h("div","card");hc.appendChild(h("h3",null,"What stands out"));var ul=h("ul");ul.style.margin="0 0 0 18px";ul.style.padding="0";headline(r).forEach(function(t){ul.appendChild(h("li",null,t))});hc.appendChild(ul);hc.appendChild(h("p","mute","Compared with the whole league in the same situation. Only differences the sample supports are listed."));o.appendChild(hc);
+o.appendChild(h("h2",null,"Tempo: when and how often they plant"));var g=h("div","grid");g.appendChild(metric("Attack rounds with a plant",r.tempo.plant_rate,"How often the team gets the Spike down when attacking."));g.appendChild(metric("Plants before 40 seconds",r.tempo.early_plant_share,"Share of its plants that happen early in the round."));o.appendChild(g);
+var hcard=h("div","card");hcard.appendChild(h("h3",null,"Plant timing, seconds into the round"));hcard.appendChild(hist(r.tempo.histogram));var k=h("div","key");k.appendChild(h("span",null,"\u25a0 league (grey)"));k.appendChild(h("span",null,"\u25a0 this team (purple)"));hcard.appendChild(k);o.appendChild(hcard);
+o.appendChild(h("h2",null,"First contact: who takes the first fight"));
+var w=h("div","card wrap"),tb=h("table"),hd=h("tr");["Player","Main role (assumed)","Rounds","Dies first in team","Deaths avenged by a teammate","Team wins the round when he dies first"].forEach(function(x){hd.appendChild(h("th",null,x))});tb.appendChild(hd);
+r.exposure.players.forEach(function(p){var tr=h("tr");tr.appendChild(h("td",null,p.name));tr.appendChild(h("td",null,topRole(p.roles)));tr.appendChild(h("td",null,String(p.rounds)));
+[p.dies_first,p.deaths_traded,p.team_wins_when_dies_first].forEach(function(s){if(!s){tr.appendChild(h("td",null,"\u2013"));return}var td=h("td");td.appendChild(h("div",null,pc(s.team)+" vs league "+pc(s.league)));td.appendChild(chip(s.verdict));tr.appendChild(td)});tb.appendChild(tr)});w.appendChild(tb);
+w.appendChild(h("p","mute","League figures are adjusted for each player\u2019s role. A deaths-avenged share counts deaths where a teammate killed the killer within 3 seconds. The last column shows whether the team does worse than usual when this player is the first to die."));o.appendChild(w);
+o.appendChild(h("h2",null,"What we checked, and where teams really differ"));
+var w2=h("div","card wrap"),t2=h("table"),h2=h("tr");["What was compared","Do teams in the league really differ here?","Flagged for this team"].forEach(function(x){h2.appendChild(h("th",null,x))});t2.appendChild(h2);
+r.checked_families.forEach(function(c){var tr=h("tr"),a=h("td",null,NAMES[c.family]||c.family);if(c.caution)a.appendChild(h("div","mute",c.caution));tr.appendChild(a);tr.appendChild(h("td",null,c.teams_differ_here?"Yes, clearly":"Barely, close to chance"));tr.appendChild(h("td",null,c.team_flagged+" of "+c.team_tests));t2.appendChild(tr)});w2.appendChild(t2);
+w2.appendChild(h("p","mute","Where teams barely differ, the tool makes no claim, so a coach knows what not to worry about."));o.appendChild(w2);
+o.appendChild(h("h2",null,"Limits of this report"));var l=h("ul","mute");l.style.margin="0 0 0 18px";l.style.padding="0";r.limitations.forEach(function(t){l.appendChild(h("li",null,t))});o.appendChild(l)}
+var DEMO={schema:1,team:"Sample Team (synthetic example, not real data)",patches:"all",
+tempo:{plant_rate:{team:.8,league:.68,n:300,ci:[.73,.85],verdict:"ABOVE league"},early_plant_share:{team:.5,league:.33,n:240,ci:[.42,.58],verdict:"ABOVE league"},
+histogram:{bucket_start_seconds:[0,10,20,30,40,50,60,70,80,90,100,110,120],team_share:[0,.02,.2,.28,.2,.12,.08,.05,.03,.01,.01,0,0],league_share:[0,.01,.08,.24,.26,.18,.11,.07,.03,.01,.01,0,0]}},
+exposure:{players:[{name:"Player A",rounds:400,roles:{duelist:400},dies_first:{team:.33,league:.28,n:400,verdict:"ABOVE league"},deaths_traded:{team:.19,league:.2,n:260,verdict:"in line"}},{name:"Player B",rounds:400,roles:{sentinel:400},dies_first:{team:.09,league:.13,n:400,verdict:"BELOW league"},deaths_traded:{team:.27,league:.18,n:150,verdict:"ABOVE league"}},{name:"Player C",rounds:90,roles:{controller:90},dies_first:{team:.1,league:.1,n:90,verdict:"too little data"},deaths_traded:{team:.2,league:.2,n:50,verdict:"too little data"}}]},
+checked_families:[{family:"plant behaviour",teams_differ_here:true,team_flagged:2,team_tests:2},{family:"weapon-class duel win rate",teams_differ_here:false,team_flagged:0,team_tests:6},{family:"round win rate by buy matchup",teams_differ_here:false,team_flagged:0,team_tests:10,caution:"Mostly reflects overall team strength, not a habit."}],
+limitations:["This is a synthetic example for layout only.","Rounds inside one match are not independent, so ranges are somewhat optimistic."]};
+$("demo").onclick=function(){render(DEMO)};
+$("f").onchange=function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{render(JSON.parse(rd.result))}catch(x){$("out").textContent="Could not read that file as a report."}};rd.readAsText(f)};
+render(DEMO);
+</script>
+</body>
 </html>

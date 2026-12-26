@@ -21,26 +21,31 @@ are permitted. Access to the files is not permission to redistribute them:
 never copy or commit raw/decompressed data, per-event/per-cast rows, caches, or
 other restricted data to this repository. Keep `STL_DATA_DIR` outside the repo.
 
-## Safe local run steps
+## Pipeline run order
 
-The checks and sample below use synthetic data only and do not read
-`STL_DATA_DIR`:
+When the corresponding pipeline scripts are available and authorized for the
+external dataset, run the stages in this order:
 
-```powershell
-python -m pytest
-python -m pipeline.make_fixture
-```
+1. `pipeline/build_duels.py`
+2. `pipeline/build_rounds.py`
+3. `pipeline/make_report.py`
+4. Open `web/index.html` and load the generated report.
 
-The fixture command writes `web/sample_report.json`, labelled as synthetic and
-not derived from match data.
+This checkout currently contains `pipeline/build_rounds.py`, but does not
+contain `pipeline/build_duels.py`, `pipeline/make_report.py`, `pipeline/analyze.py`,
+`pipeline/flagscan.py`, or `web/index.html`; those stages cannot be run from this
+checkout yet. Do not run against real GRID data. Never copy or commit raw data
+or derived output such as `out/` or `report_*.json`.
+
+For safe local checks, run `python -m pytest`. The synthetic fixture command
+`python -m pipeline.make_fixture` writes `web/sample_report.json`, explicitly
+labelled as synthetic and not derived from match data.
 
 ## Pipeline status
 
-`pipeline/main.py` is currently a scaffold. It checks whether the configured
-external data directory exists but does not parse data or generate aggregates.
-Do not treat it as an analysis pipeline. Any future aggregate JSON belongs
-under `web/public/data/`; each aggregate must include `n_rounds`, `n_matches`,
-and the filters used, and must comply with the dataset license and rules.
+Before using any external dataset, read its `README.md`, `AGENTS.md`, license,
+and hackathon rules. Confirm that the proposed analysis and any derived output
+are permitted. Access to the files is not permission to redistribute them.
 
 ## Web app
 

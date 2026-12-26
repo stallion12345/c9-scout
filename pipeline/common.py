@@ -3,6 +3,7 @@
 import json
 import math
 import re
+from datetime import datetime
 
 try:
     from compression import zstd
@@ -21,7 +22,7 @@ for w in ("spectre", "stinger"):
     CLASS[w] = "smg"
 for w in ("bucky", "judge"):
     CLASS[w] = "shotgun"
-for w in ("classic", "shorty", "frenzy", "ghost", "sheriff"):
+for w in ("classic", "shorty", "frenzy", "ghost", "sheriff", "bandit"):
     CLASS[w] = "pistol"
 
 # Roles come from general game knowledge, NOT from the data. Verify against Riot's agent page.
@@ -38,6 +39,13 @@ for a in ("sage", "cypher", "killjoy", "chamber", "deadlock", "vyse", "veto"):
 
 def norm(s):
     return re.sub("[^a-z]", "", str(s).lower())
+
+
+def parse_ts(value):
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return None
 
 
 def read(p):
